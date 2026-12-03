@@ -13,5 +13,6 @@ src
 pyproject.toml
 uv.lock
 .idea/
-Expense-Tracker/.env.DS_Store
+Expense-Tracker/.env
+.DS_Store
 .idea/
