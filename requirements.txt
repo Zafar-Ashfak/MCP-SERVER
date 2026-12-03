@@ -1,1 +1,4 @@
 fastmcp
+psycopg
+sqlalchemy
+pydantic
