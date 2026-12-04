@@ -82,6 +82,7 @@ def add_expense(expense: ExpenseSchema):
 
 @mcp.tool()
 def get_all_expenses():
+    """ Get all expenses from the PostgreSQL database"""
     with SessionLocal() as db:
         try:
             expenses = db.query(ExpenseTrackerDB).all()
@@ -105,7 +106,8 @@ def get_all_expenses():
 
 
 @mcp.tool()
-def get_expense_by_title(expense_title):
+def get_expense_by_title(expense_title: str):
+    """ Get an expense by title from PostgreSQL database"""
     with SessionLocal() as db:
         try:
             expense = db.query(ExpenseTrackerDB).filter(
@@ -131,6 +133,40 @@ def get_expense_by_title(expense_title):
         except Exception:
             db.rollback()
             raise
+
+
+@mcp.tool()
+def get_expense_bw_dates(start_date: date, end_date: date):
+    """ Get all expenses between dates"""
+    with SessionLocal() as db:
+        try:
+            expenses = (
+                db.query(ExpenseTrackerDB)
+                .filter(
+                    ExpenseTrackerDB.expense_date >= start_date,
+                    ExpenseTrackerDB.expense_date <= end_date
+                )
+                .order_by(ExpenseTrackerDB.expense_date)
+                .all()
+            )
+
+            return [
+                {
+                    "id": expense.id,
+                    "title": expense.title,
+                    "amount": float(expense.amount),
+                    "category": expense.category,
+                    "payment_method": expense.payment_method,
+                    "description": expense.description,
+                    "expense_date": str(expense.expense_date)
+                }
+                for expense in expenses
+            ]
+        except Exception:
+            db.rollback()
+            raise
+
+
 
 
 if __name__ == '__main__':
