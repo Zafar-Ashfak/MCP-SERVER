@@ -105,7 +105,7 @@ def get_all_expenses():
 
 
 @mcp.tool()
-def get_expense_by_id(expense_title):
+def get_expense_by_title(expense_title):
     with SessionLocal() as db:
         try:
             expense = db.query(ExpenseTrackerDB).filter(
