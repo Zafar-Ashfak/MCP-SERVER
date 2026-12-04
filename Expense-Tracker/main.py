@@ -2,6 +2,7 @@ import os
 from datetime import date
 from fastmcp import FastMCP
 from pydantic import BaseModel, Field
+from typing import Annotated
 
 from sqlalchemy import create_engine, text, Column, Integer, Numeric, String, Date
 from sqlalchemy.orm import DeclarativeBase, sessionmaker
@@ -35,13 +36,22 @@ class ExpenseTrackerDB(Base):
     expense_date = Column(Date)
 
 
-class ExpenseSchema(BaseModel):
-    title: str = Field(min_length=1, max_length=100)
-    amount: float | int = Field(gt=0)
-    category: str = Field(min_length=1, max_length=50)
-    payment_method: str = Field(min_length=1, max_length=20)
-    description: str = Field(min_length=1, max_length=100)
+class ExpenseCreate(BaseModel):
+    title: Annotated[str, Field(min_length=1, max_length=100)]
+    amount: Annotated[float | int, Field(gt=0)]
+    category: Annotated[str, Field(min_length=1, max_length=50)]
+    payment_method: Annotated[str, Field(min_length=1, max_length=20)]
+    description: Annotated[str, Field(min_length=1, max_length=100)]
     expense_date: date
+
+
+class ExpenseUpdate(BaseModel):
+    title: Annotated[str | None, Field(None, min_length=1, max_length=100)]
+    amount: Annotated[float | int | None, Field(None, gt=0)]
+    category: Annotated[str | None, Field(None, min_length=1, max_length=50)]
+    payment_method: Annotated[str | None, Field(None, min_length=1, max_length=20)]
+    description: Annotated[str | None, Field(None, min_length=1, max_length=100)]
+    expense_date: date | None = None
 
 
 Base.metadata.create_all(bind=engine)
@@ -52,7 +62,7 @@ mcp = FastMCP(name="Expense Tracker")
 
 
 @mcp.tool()
-def add_expense(expense: ExpenseSchema):
+def add_expense(expense: ExpenseCreate):
     """Add a new expense to the PostgreSQL database."""
 
     with SessionLocal() as db:
@@ -166,7 +176,43 @@ def get_expense_bw_dates(start_date: date, end_date: date):
             db.rollback()
             raise
 
+@mcp.tool()
+def delete_expense_by_id(expense_id: int):
+    """Delete an expense using its unique ID."""
 
+    if expense_id <= 0:
+        return {
+            "success": False,
+            "message": f"Expense ID must be be a positive integer"
+        }
+
+    with SessionLocal() as db:
+        try:
+            expense = db.get(ExpenseTrackerDB, expense_id)
+
+            if expense is None:
+                return {
+                    "success": False,
+                    "message": f"No expense found with ID: {expense_id}"
+                }
+
+            deleted_title = expense.title
+
+            db.delete(expense)
+            db.commit()
+
+            return {
+                "success": True,
+                "message": "Expense deleted successfully.",
+                "deleted_expense": {
+                    "id": expense_id,
+                    "title": deleted_title
+                }
+            }
+
+        except Exception:
+            db.rollback()
+            raise
 
 
 if __name__ == '__main__':
