@@ -80,5 +80,58 @@ def add_expense(expense: ExpenseSchema):
             raise
 
 
+@mcp.tool()
+def get_all_expenses():
+    with SessionLocal() as db:
+        try:
+            expenses = db.query(ExpenseTrackerDB).all()
+
+            return [
+                {
+                    "id": expense.id,
+                    "title": expense.title,
+                    "amount": float(expense.amount),
+                    "category": expense.category,
+                    "payment_method": expense.payment_method,
+                    "description": expense.description,
+                    "expense_date": str(expense.expense_date)
+                }
+                for expense in expenses
+            ]
+
+        except Exception:
+            db.rollback()
+            raise
+
+
+@mcp.tool()
+def get_expense_by_id(expense_title):
+    with SessionLocal() as db:
+        try:
+            expense = db.query(ExpenseTrackerDB).filter(
+                ExpenseTrackerDB.title.ilike(expense_title)
+            ).first()
+
+            if expense is None:
+                return {
+                    "success": False,
+                    "message": f"No expense found with title: {expense_title}"
+                }
+
+            return {
+                "id": expense.id,
+                "title": expense.title,
+                "amount": float(expense.amount),
+                "category": expense.category,
+                "payment_method": expense.payment_method,
+                "description": expense.description,
+                "expense_date": str(expense.expense_date)
+            }
+
+        except Exception:
+            db.rollback()
+            raise
+
+
 if __name__ == '__main__':
     mcp.run()
