@@ -41,7 +41,7 @@ class ExpenseCreate(BaseModel):
     amount: Annotated[float | int, Field(gt=0)]
     category: Annotated[str, Field(min_length=1, max_length=50)]
     payment_method: Annotated[str, Field(min_length=1, max_length=20)]
-    description: Annotated[str, Field(min_length=1, max_length=100)]
+    description: Annotated[str, Field(min_length=1, max_length=500)]
     expense_date: date
 
 
@@ -50,7 +50,7 @@ class ExpenseUpdate(BaseModel):
     amount: Annotated[float | int | None, Field(None, gt=0)]
     category: Annotated[str | None, Field(None, min_length=1, max_length=50)]
     payment_method: Annotated[str | None, Field(None, min_length=1, max_length=20)]
-    description: Annotated[str | None, Field(None, min_length=1, max_length=100)]
+    description: Annotated[str | None, Field(None, min_length=1, max_length=500)]
     expense_date: date | None = None
 
 
@@ -89,7 +89,6 @@ def add_expense(expense: ExpenseCreate):
             db.rollback()
             raise
 
-
 @mcp.tool()
 def get_all_expenses():
     """ Get all expenses from the PostgreSQL database"""
@@ -116,29 +115,32 @@ def get_all_expenses():
 
 
 @mcp.tool()
-def get_expense_by_title(expense_title: str):
-    """ Get an expense by title from PostgreSQL database"""
+def get_expenses_by_title(expense_title: str):
+    """ Get all expenses by title from PostgreSQL database"""
     with SessionLocal() as db:
         try:
-            expense = db.query(ExpenseTrackerDB).filter(
+            expenses = db.query(ExpenseTrackerDB).filter(
                 ExpenseTrackerDB.title.ilike(expense_title)
-            ).first()
+            ).all()
 
-            if expense is None:
+            if not expenses:
                 return {
                     "success": False,
                     "message": f"No expense found with title: {expense_title}"
                 }
 
-            return {
-                "id": expense.id,
-                "title": expense.title,
-                "amount": float(expense.amount),
-                "category": expense.category,
-                "payment_method": expense.payment_method,
-                "description": expense.description,
-                "expense_date": str(expense.expense_date)
-            }
+            return [
+                {
+                    "id": expense.id,
+                    "title": expense.title,
+                    "amount": float(expense.amount),
+                    "category": expense.category,
+                    "payment_method": expense.payment_method,
+                    "description": expense.description,
+                    "expense_date": str(expense.expense_date)
+                }
+                for expense in expenses
+            ]
 
         except Exception:
             db.rollback()
@@ -175,6 +177,60 @@ def get_expense_bw_dates(start_date: date, end_date: date):
         except Exception:
             db.rollback()
             raise
+
+
+@mcp.tool()
+def update_expense(expense: ExpenseUpdate, expense_id: int):
+    """Update an existing expense using its unique ID."""
+
+    if expense_id <= 0:
+        return {
+            "success": False,
+            "message": "Expense ID must be a positive integer"
+        }
+
+    changes = expense.model_dump(exclude_unset=True, exclude_none=True)
+
+    if not changes:
+        return {
+            "success": False,
+            "message": "Please provide at least one field"
+        }
+
+    with SessionLocal() as db:
+        try:
+            existing_expense = db.get(ExpenseTrackerDB, expense_id)
+
+            if existing_expense is None:
+                return {
+                    "success": False,
+                    "message": f"No expense found with ID: {expense_id}"
+                }
+
+            for key, value in changes.items():
+                setattr(existing_expense, key, value)
+
+                db.commit()
+                db.refresh(existing_expense)
+
+                return {
+                    "success": True,
+                    "message": "Expense updated successfully.",
+                    "expense": {
+                        "id": existing_expense.id,
+                        "title": existing_expense.title,
+                        "amount": str(existing_expense.amount),
+                        "category": existing_expense.category,
+                        "payment_method": existing_expense.payment_method,
+                        "description": existing_expense.description,
+                        "expense_date": str(existing_expense.expense_date)
+                    }
+                }
+
+        except Exception:
+            db.rollback()
+            raise
+
 
 @mcp.tool()
 def delete_expense_by_id(expense_id: int):
