@@ -90,6 +90,43 @@ def add_expense(expense: ExpenseCreate):
             raise
 
 @mcp.tool()
+def get_expense_by_id(expense_id: int):
+    """ Get existing expense using unique ID"""
+    if expense_id <= 0:
+        return {
+            "success": False,
+            "message": "Expense ID must be a positive integer"
+        }
+
+    with SessionLocal() as db:
+        try:
+            expense = db.get(ExpenseTrackerDB, expense_id)
+
+            if expense is None:
+                return {
+                    "success": False,
+                    "message": f"No expense found with ID: {expense_id}"
+                }
+
+            return {
+                "success": True,
+                "expense": {
+                    "id": expense.id,
+                    "title": expense.title,
+                    "amount": float(expense.amount),
+                    "category": expense.category,
+                    "payment_method": expense.payment_method,
+                    "description": expense.description,
+                    "expense_date": str(expense.expense_date)
+                }
+            }
+
+        except Exception:
+            db.rollback()
+            raise
+
+
+@mcp.tool()
 def get_all_expenses():
     """ Get all expenses from the PostgreSQL database"""
     with SessionLocal() as db:
